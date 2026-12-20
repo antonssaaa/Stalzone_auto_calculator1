@@ -79,7 +79,7 @@ function fillArt(){
 function addArt(){
   const i=+$('asel').value;if(!(i>=0))return;
   const d=document.createElement('div');d.className='row';
-  d.innerHTML=`<span>${esc(DB.art[i].meta['название'])}</span><select data-a="${i}"><option value="auto">как нужно</option><option value="req">обязателен</option><option value="ban">запрещён</option></select><button type="button">Удалить</button>`;
+  d.innerHTML=`<span>${esc(DB.art[i].meta['название'])}</span><select data-a="${i}"><option value="req">обязателен</option><option value="ban">запрещён</option></select><button type="button">Удалить</button>`;
   d.querySelector('button').onclick=()=>{d.remove();fillArt()};
   $('arts').append(d);$('aq').value='';fillArt();
 }
@@ -88,7 +88,16 @@ function baseVec(){
   [arm,con].forEach(o=>{if(o)for(const k in o.st)B[IDX[k]]+=o.st[k]});
   return B;
 }
+function showArmor(){
+  const o=DB.armor[+$('armor').value],el=$('armorStats');
+  if(!o){el.textContent='Костюм не выбран.';return}
+  const M=[['уровень','Уровень'],['габариты','Габариты'],['вес кг','Вес, кг'],['прочность','Прочность, %']];
+  const head=M.filter(([k])=>o.meta[k]!=null&&o.meta[k]!=='').map(([k,l])=>`${l}: ${esc(o.meta[k])}`);
+  const st=Object.keys(o.st).filter(k=>o.st[k]).map(k=>`${esc(lab(k))}: ${fmt(o.st[k])}`);
+  el.innerHTML=head.concat(st).join('<br>');
+}
 function refreshBase(){
+  showArmor();
   const B=baseVec();CUR=B;
   document.querySelectorAll('#tg .row').forEach(r=>{
     const key=r.querySelector('.tk').value,d=DERIVED.find(x=>x.key===key);
@@ -127,7 +136,7 @@ function search(){
   const effK=(con.meta['эффективность']||100)/100,mx=$('mx').checked,inv=new Set([...document.querySelectorAll('#inv input:checked')].map(e=>e.dataset.i)),infS=new Set([...document.querySelectorAll('#infs input:checked')].map(e=>e.dataset.i));
   const qs=Math.max(.5,+$('qs').value||5),lvls=[];for(let x=100;x<q-1e-9;x+=qs)lvls.push(+x.toFixed(2));lvls.push(q);
   const mk=qq=>DB.art.map(o=>{const a=new Float64Array(n);for(const k in o.st){a[IDX[k]]=scaled(o.st[k],qq,inv.has(k),mx,effK,infS.has(k))}return a});let art=mk(q);
-  const sel=[...document.querySelectorAll('#arts select[data-a]')],st=DB.art.map(()=>sel.length?'ban':'auto');sel.forEach(s=>{st[+s.dataset.a]=s.value});
+  const sel=[...document.querySelectorAll('#arts select[data-a]')],st=DB.art.map(()=>'auto');sel.forEach(s=>{st[+s.dataset.a]=s.value});
   const req=[],ban=new Set();st.forEach((s,i)=>{if(s==='req')req.push(i);if(s==='ban')ban.add(i)});
   const left=slots-req.length;
   if(left<0)return msg('Обязательных артефактов больше, чем слотов в контейнере.');
@@ -243,4 +252,3 @@ const paintTheme=()=>{$('theme').textContent=curTheme()==='dark'?'☀️ Све�
 try{const t=localStorage.getItem('theme');if(t)root.dataset.theme=t}catch(e){}
 $('theme').onclick=()=>{const n=curTheme()==='dark'?'light':'dark';root.dataset.theme=n;try{localStorage.setItem('theme',n)}catch(e){}paintTheme()};
 paintTheme();
-
