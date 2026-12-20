@@ -98,9 +98,10 @@ function showArmor(){
 }
 function refreshBase(){
   showArmor();
-  const B=baseVec();CUR=B;
+  const B=baseVec();CUR=B;const invS=new Set([...document.querySelectorAll('#inv input:checked')].map(e=>e.dataset.i));
   document.querySelectorAll('#tg .row').forEach(r=>{
     const key=r.querySelector('.tk').value,d=DERIVED.find(x=>x.key===key);
+    r.querySelector('.tm').placeholder=!d&&invS.has(key)?'нужно ≤':'нужно ≥';
     r.querySelector('.now').textContent='сейчас '+fmt(d?d.f():B[IDX[key]]);
   });
 }
@@ -144,12 +145,14 @@ function search(){
   const infK=[...document.querySelectorAll('#infs input:checked')].map(e=>e.dataset.i).filter(k=>IDX[k]!==undefined),infI=infK.map(k=>IDX[k]),pf=infK.map(k=>NOPROT.has(k)?1:1-prot),lm=infK.map(k=>NOPROT.has(k)?20:lim);
   const tg=[...document.querySelectorAll('#tg .row')].map(r=>{
     const key=r.querySelector('.tk').value,d=DERIVED.find(x=>x.key===key),m=r.querySelector('.tm').value,w=r.querySelector('.tw').value;
-    return{key,d,min:m===''?-Infinity:+m,w:w===''?1:+w,f:d?d.f:()=>CUR[IDX[key]]};
+    const dir=!d&&inv.has(key)?-1:1,k=infK.indexOf(key);
+    const f=d?d.f:k>=0?()=>{const i=infI[k],S=CUR[i]-B0[i];return(S>0?S*pf[k]:S)+B0[i]}:()=>CUR[IDX[key]];
+    return{key,d,dir,min:m===''?-dir*Infinity:+m,w:w===''?1:+w,f};
   });
   if(!tg.length)return msg('Добавь хотя бы одну цель.');
   const R=new Set(infK);tg.forEach(t=>(t.d?t.d.deps:[t.key]).forEach(k=>R.add(k)));
   const rk=[...R].filter(k=>IDX[k]!==undefined).map(k=>IDX[k]);
-  const cand=[];art.forEach((a,i)=>{if(ban.has(i)||req.includes(i))return;CUR=T0;const b=tg.map(t=>t.f());CUR=Float64Array.from(T0,(v,x)=>v+a[x]);if(tg.some((t,u)=>t.f()>b[u]+1e-9)||infI.some(x=>a[x]<0))cand.push(i)});
+  const cand=[];art.forEach((a,i)=>{if(ban.has(i)||req.includes(i))return;CUR=T0;const b=tg.map(t=>t.f());CUR=Float64Array.from(T0,(v,x)=>v+a[x]);if(tg.some((t,u)=>t.dir*(t.f()-b[u])>1e-9)||infI.some(x=>a[x]<0))cand.push(i)});
   const m=cand.length,rep=$('rep').checked;
   CUR=T0;tg.forEach(t=>{t.b=t.f();t.sc=1});
   tg.forEach(t=>{let mx=0;cand.forEach(j=>{CUR=Float64Array.from(T0,(v,i)=>v+art[j][i]);mx=Math.max(mx,Math.abs(t.f()-t.b))});t.sc=mx*left||1});
@@ -160,7 +163,7 @@ function search(){
     count++;CUR=T;
     for(let u=0;u<infI.length;u++){const i=infI[u],S=T[i]-B0[i],z=(S>0?S*pf[u]:S)+B0[i];if(z>lm[u])return}
     let s=0;
-    for(const t of tg){const v=t.f();if(v<t.min-1e-9)return;s+=t.w*(v-t.b)/t.sc}
+    for(const t of tg){const v=t.f();if(t.dir>0?v<t.min-1e-9:v>t.min+1e-9)return;s+=t.w*t.dir*(v-t.b)/t.sc}
     if(lo.length<3||s<=lo[2].s)ins(lo,s,T,d,cl);
     if(hi.length<3||s>=hi[2].s)ins(hi,s,T,d,ch);
   }
@@ -188,7 +191,7 @@ function card(it,i,weak){
   all.forEach(j=>cnt[j]=(cnt[j]||0)+1);
   const names=Object.entries(cnt).map(([j,c])=>esc(DB.art[j].meta['название'])+(c>1?' ×'+c:'')).join(', ')||'без артефактов';
   CUR=it.T;
-  const tv=tg.map(t=>`<li>${esc(lab(t.key))}: <b>${fmt(t.f())}</b>${isFinite(t.min)?` (минимум ${t.min})`:''}</li>`).join('');
+  const tv=tg.map(t=>`<li>${esc(lab(t.key))}: <b>${fmt(t.f())}</b>${isFinite(t.min)?` (${t.dir<0?'максимум':'минимум'} ${t.min})`:''}</li>`).join('');
   const iv=infI.map((x,k)=>{const s=it.T[x]-B0[x],z=(s>0?s*pf[k]:s)+B0[x];return it.T[x]||B0[x]?`<li>Заражение, ${esc(infK[k])}: <b>${fmt(z)}</b></li>`:''}).join('');
   const all2=[...STATS.keys()].map((k,x)=>it.T[x]?`${esc(lab(k))}: ${fmt(it.T[x])}`:'').filter(Boolean).concat(DERIVED.map(d=>`${esc(d.key)}: ${fmt(d.f())}`));
   const w=(arm.meta['вес кг']||0)+(con.meta['вес кг']||0);
@@ -211,7 +214,6 @@ $('file').onchange=async e=>{
 // Вставь адрес проекта и публичный ключ (тот же, что в admin.html). Секретный ключ сюда нельзя.
 const SB_URL='https://xurzwopzhyknnyyfhkfp.supabase.co';
 const SB_KEY='sb_publishable_Z-4nYm4-BMI7UkuCtgWx3A_Sf1uN3Mk';
-
 const embedded=p=>{const nm=Object.keys(RAW).find(s=>s.toLowerCase().includes(p));return nm?RAW[nm]:[]};
 async function fromDB(){
   const sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -252,3 +254,4 @@ const paintTheme=()=>{$('theme').textContent=curTheme()==='dark'?'☀️ Све�
 try{const t=localStorage.getItem('theme');if(t)root.dataset.theme=t}catch(e){}
 $('theme').onclick=()=>{const n=curTheme()==='dark'?'light':'dark';root.dataset.theme=n;try{localStorage.setItem('theme',n)}catch(e){}paintTheme()};
 paintTheme();
+
